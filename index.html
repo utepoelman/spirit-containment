@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Spirit Containment - Educational</title>
+    <style>
+        :root {
+            --bg: #0a0e14;
+            --panel: #1a1f2e;
+            --accent: #7c3aed;
+            --ghost-color: #a78bfa;
+            --text: #e2e8f0;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --missed: #0ea5e9;
+            --grid-color: #2d3748;
+            --mystic-blue: #3b82f6;
+        }
+        
+        body {
+            font-family: 'Segoe UI', 'Roboto', monospace;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        /* LAYOUT & UTILS */
+        .screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .hidden { display: none !important; }
+
+        .modal-overlay { background: rgba(10, 14, 20, 0.95); z-index: 50; }
+        .modal-box {
+            background: var(--panel);
+            padding: 30px;
+            border-radius: 12px;
+            border: 2px solid var(--accent);
+            max-width: 600px;
+            width: 90%;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+            position: relative;
+            text-align: center;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        /* START SCREEN */
+        .start-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 50px;
+            max-width: 900px;
+            width: 90%;
+            background: rgba(26, 31, 46, 0.5);
+            padding: 40px;
+            border-radius: 16px;
+            border: 1px solid #374151;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            align-items: center;
+        }
+        
+        .start-left {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            border-right: 1px solid #374151;
+            padding-right: 40px;
+        }
+
+        .start-right {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        /* ANIM */
+        @keyframes float { 0% { transform: translateY(0px); opacity: 0.8; } 50% { transform: translateY(-10px); opacity: 1; } 100% { transform: translateY(0px); opacity: 0.8; } }
+        @keyframes pulse-ring { 0% { transform: scale(0.95) rotate(0deg); opacity: 0.5; } 50% { transform: scale(1.05) rotate(180deg); opacity: 0.2; } 100% { transform: scale(0.95) rotate(360deg); opacity: 0.5; } }
+
+        .logo-container { width: 180px; height: 180px; margin-bottom: 20px; position: relative; }
+        .ghost-icon { animation: float 3s ease-in-out infinite; filter: drop-shadow(0 0 10px var(--accent)); }
+        .containment-shape { animation: pulse-ring 12s linear infinite; transform-origin: center; }
+
+        .title-main { font-size: 2.2em; color: var(--accent); text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 0 15px rgba(124, 58, 237, 0.4); margin: 10px 0 5px 0; }
+        .subtitle { color: var(--ghost-color); font-size: 1em; margin-bottom: 20px; letter-spacing: 2px; font-weight: 300; }
+        
+        .lore-text {
+            color: #cbd5e1; text-align: left; line-height: 1.5; font-size: 0.95em;
+            background: rgba(10, 14, 20, 0.6); padding: 15px; border-radius: 8px;
+            border-left: 3px solid var(--accent); margin-top: 10px;
+        }
+
+        /* GAME UI */
+        .game-ui-container { display: flex; flex-direction: column; align-items: center; height: 100%; width: 100%; padding-top: 10px; }
+        .top-bar { display: flex; flex-direction: column; width: 850px; background: var(--panel); border-radius: 8px; margin-bottom: 10px; border: 1px solid #374151; overflow: hidden; flex-shrink: 0; }
+        .top-content { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; }
+        .info-group { display: flex; gap: 30px; }
+        .stat-box { display: flex; flex-direction: column; line-height: 1.3; text-align: left; }
+        .stat-label { font-size: 0.75em; color: #9ca3af; font-weight: 600; letter-spacing: 0.5px; }
+        .stat-value { font-size: 1.1em; font-weight: bold; color: white; }
+        
+        .game-area { display: flex; gap: 15px; flex-grow: 1; align-items: flex-start; justify-content: center; overflow: hidden; padding-bottom: 10px; }
+        .canvas-wrap { padding: 8px; background: var(--panel); border-radius: 8px; border: 1px solid #374151; box-shadow: 0 0 20px rgba(124, 58, 237, 0.1); }
+        canvas { background: #111827; border-radius: 4px; box-shadow: 0 0 15px rgba(0, 0, 0, 0.5); cursor: crosshair; display: block; }
+        
+        /* CONTROLS */
+        .controls { width: 320px; height: 575px; display: flex; flex-direction: column; padding-right: 0; }
+        .controls-header { flex-shrink: 0; margin-bottom: 8px; }
+        .equation-scroll-area { flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding-right: 5px; min-height: 0; }
+        .controls-footer { flex-shrink: 0; margin-top: 10px; padding-right: 5px; }
+        
+        .barrier-row {
+            display: flex; align-items: center; justify-content: space-between;
+            background: var(--panel); padding: 3px 8px; min-height: 32px;
+            border-radius: 4px; border-left: 3px solid #374151; transition: all 0.2s ease;
+        }
+        
+        .barrier-row.active { border-left-color: var(--accent); background: rgba(124, 58, 237, 0.1); }
+        .barrier-row.redundant { border-left-color: var(--danger); background: rgba(239, 68, 68, 0.15); } 
+        .barrier-row.missed { border-left-color: var(--missed); background: rgba(14, 165, 233, 0.15); }
+        
+        .barrier-text { font-family: 'Consolas', monospace; color: #a5d6ff; font-size: 0.85em; }
+        
+        .btn-op {
+            width: 22px; height: 22px; border: none; background: #374151; color: white;
+            border-radius: 3px; font-weight: bold; cursor: pointer; margin-left: 4px;
+            font-size: 0.8em; padding: 0;
+        }
+        .btn-op.active { background: var(--accent); box-shadow: 0 0 5px var(--accent); }
+        .barrier-row.missed .btn-op.suggested { background: var(--missed); color:white; }
+
+        .form-group { width: 100%; margin-bottom: 15px; text-align: left; }
+        label { color: #9ca3af; font-size: 0.85em; display: block; margin-bottom: 5px; text-transform: uppercase; }
+        select, input[type="text"] { width: 100%; padding: 10px; background: #0a0e14; border: 1px solid #374151; color: white; border-radius: 4px; box-sizing: border-box; }
+
+        .btn-main { width: 100%; padding: 12px; font-weight: bold; color: white; background: var(--success); border: none; border-radius: 6px; cursor: pointer; font-size: 1em; margin-top: 10px; }
+        .btn-main:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .btn-secure { background: var(--accent); width: 100%; }
+        .btn-retry { background: #eab308; }
+        
+        .btn-action-small { padding: 5px 15px; font-size: 0.9em; background: #374151; border: 1px solid #4b5563; color: #cbd5e1; border-radius: 4px; cursor: pointer; margin-left: 10px; }
+        .btn-action-small:hover { background: var(--mystic-blue); color: black; border-color: var(--mystic-blue); }
+        .btn-exit:hover { background: var(--danger); color: white; border-color: var(--danger); }
+
+        .slider-container { width: 100%; text-align: center; background: #0a0e14; padding: 10px; border-radius: 6px; border: 1px solid #374151; box-sizing: border-box; }
+        input[type="range"] { -webkit-appearance: none; width: 100%; height: 6px; background: #374151; border-radius: 4px; outline: none; margin: 10px 0; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; background: var(--accent); border-radius: 50%; cursor: pointer; box-shadow: 0 0 8px rgba(124, 58, 237, 0.5); }
+        .slider-label { font-weight: bold; color: var(--accent); display: block; font-size: 0.9em; }
+
+        .score-row { display: flex; align-items: center; gap: 10px; margin: 15px 0; }
+        .score-label { width: 90px; text-align: right; color: #cbd5e1; font-size: 0.9em; font-weight: bold; }
+        .score-track { flex-grow: 1; height: 12px; background: #1f2937; border-radius: 6px; overflow: hidden; }
+        .score-bar { height: 100%; width: 0%; transition: width 0.8s ease-out; }
+        .score-val { width: 40px; text-align: left; font-weight: bold; font-size: 0.9em; }
+        .reason-text { font-size: 1.1em; margin-bottom: 20px; color: #9ca3af; }
+
+        .timer-wrap { height: 4px; width: 100%; background: #1f2937; display: none; }
+        .timer-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--ghost-color)); width: 100%; }
+
+        .manual-section { text-align: left; margin-bottom: 20px; border-bottom: 1px solid #374151; padding-bottom: 15px; }
+        .manual-section h3 { color: var(--accent); margin-top: 0; }
+        .manual-section p { color: #cbd5e1; line-height: 1.5; margin: 5px 0; }
+        .key-concept { background: rgba(124, 58, 237, 0.1); padding: 2px 6px; border-radius: 4px; color: #e2e8f0; font-weight: bold; }
+        
+        .btn-group-row { display: flex; gap: 10px; margin-top: 30px; justify-content: center; flex-wrap: wrap; }
+
+        /* LEGAL / TERMS OF USE STYLE */
+        .terms-section {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #374151;
+            text-align: left;
+            font-size: 0.75em;
+            color: #6b7280;
+        }
+        .terms-section h4 { color: #9ca3af; margin: 0 0 10px 0; text-transform: uppercase; font-size: 1.1em; }
+        .terms-section p { margin-bottom: 8px; line-height: 1.4; color: #9ca3af; }
+        .terms-section ul { padding-left: 20px; margin: 5px 0 10px 0; color: #9ca3af; }
+        .terms-section li { margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+    <div id="start-screen" class="screen">
+        <div class="start-container">
+            <div class="start-left">
+                <div class="logo-container">
+                    <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <polygon points="50,5 85,22 93,60 70,90 30,90 7,60 15,22" stroke="#7c3aed" stroke-width="1.5" fill="rgba(124, 58, 237, 0.1)" class="containment-shape"/>
+                        <polygon points="50,15 78,28 84,58 66,82 34,82 16,58 22,28" stroke="#3b82f6" stroke-width="2" stroke-dasharray="8 4" class="containment-shape" style="animation-direction: reverse; animation-duration: 8s;"/>
+                        <g class="ghost-icon">
+                            <path d="M50 30C40 30 32 38 32 48V80L38 75L44 80L50 75L56 80L62 75L68 80V48C68 38 60 30 50 30Z" fill="#a78bfa" fill-opacity="0.8"/>
+                            <circle cx="45" cy="50" r="2.5" fill="#0a0e14"/>
+                            <circle cx="55" cy="50" r="2.5" fill="#0a0e14"/>
+                            <ellipse cx="50" cy="57" rx="2" ry="3" fill="#0a0e14"/>
+                        </g>
+                    </svg>
+                </div>
+                <div class="title-main">Spirit Containment</div>
+                <div class="subtitle">Bureau of Paranormal Physics</div>
+                <div class="lore-text">
+                    <strong>STATUS: BREACH DETECTED</strong><br>
+                    Spectral entity active in Cartesian Sector.<br><br>
+                    <strong>DIRECTIVE:</strong> Form a closed polygon.<br>
+                    <span style="color:var(--success)">Efficiency:</span> Minimize active barriers.<br>
+                    <span style="color:var(--warning)">Tightness:</span> Do not leave unused lines that pass through the interior.
+                </div>
+                <button class="btn-action-small" onclick="toggleHelp()" style="margin-top:20px;">READ FIELD MANUAL</button>
+            </div>
+            <div class="start-right">
+                <div class="form-group">
+                    <label>Warden Designation</label>
+                    <input type="text" id="player-name" placeholder="Enter designation" value="Warden-01">
+                </div>
+                <div class="form-group">
+                    <label>Clearance Level</label>
+                    <select id="level-select">
+                        <option value="1">Level 1: Cadet (y = mx + c)</option>
+                        <option value="2">Level 2: Officer (ax + by = c)</option>
+                        <option value="3">Level 3: Warden (Mixed)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Entity Volatility</label>
+                    <div class="slider-container">
+                        <input type="range" id="speed-slider" min="0" max="6" value="0" step="1" oninput="updateSliderLabel()">
+                        <span id="speed-display" class="slider-label">Anchored (Stationary)</span>
+                    </div>
+                </div>
+                <button class="btn-main" onclick="startGame()">INITIATE CONTAINMENT</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="help-screen" class="screen modal-overlay hidden">
+        <div class="modal-box">
+            <h2 style="color:var(--accent); text-align:center; margin-top:0;">FIELD MANUAL</h2>
+            <div class="manual-section">
+                <h3>1. OBJECTIVE</h3>
+                <p>Surround the spirit (dot) completely using linear equations to form a <span class="key-concept">Closed Polygon</span>.</p>
+            </div>
+            <div class="manual-section">
+                <h3>2. THE GRID</h3>
+                <p><strong>SHADING:</strong> The region that <span style="color:var(--danger)">doesn't satisfy</span> the inequality will be shaded. Your goal is to keep the clear (dark) area around the ghost.</p>
+            </div>
+            <div class="manual-section">
+                <h3>3. SCORING</h3>
+                <p><strong style="color:var(--success)">EFFICIENCY:</strong> Do not use lines that are "behind" other lines or completely outside the trap.</p>
+                <p><strong style="color:var(--warning)">TIGHTNESS:</strong> Ensure you use every line that cuts through the polygon's interior. If an unused line slices your trap, you lose points.</p>
+            </div>
+            <button class="btn-main" onclick="toggleHelp()">ACKNOWLEDGE</button>
+
+            <div class="terms-section">
+                <h4>Game Terms of Use</h4>
+                <p><strong>Ownership and Copyright:</strong> This game, including all code, assets, artwork, and sound, is the intellectual property of Ute Poelman. All rights are reserved.</p>
+                <p><strong>License to Use:</strong> Subject to these terms, the author grants you a personal, non-exclusive, non-transferable license to access and play the game for your own private, non-commercial entertainment. <strong>Educational use is explicitly permitted:</strong> Teachers, schools, and educational institutions may use this game in classroom settings and share it with students for teaching purposes at no cost.</p>
+                <p><strong>Restrictions:</strong> You are strictly prohibited from:</p>
+                <ul>
+                    <li>Modifying the source code, assets, or logic of this game</li>
+                    <li>Redistributing or "mirroring" the game files on other websites without express written permission</li>
+                    <li>Selling or commercialising the game or any derivative works based upon it</li>
+                    <li>Removing any copyright notices or branding from the source code or game interface</li>
+                </ul>
+                <p><strong>Disclaimer:</strong> The game is provided "as is," without warranty of any kind. The author is not liable for any damages arising from the use of this software.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="end-screen" class="screen modal-overlay hidden">
+        <div class="modal-box">
+            <h2 id="end-title" style="margin-top:0; font-size: 1.8em;">CONTAINMENT COMPLETE</h2>
+            <div class="score-row">
+                <span class="score-label">EFFICIENCY</span>
+                <div class="score-track"><div id="bar-eff" class="score-bar" style="background: var(--success);"></div></div>
+                <span id="val-eff" class="score-val" style="color:var(--success)">0%</span>
+            </div>
+            <div class="score-row">
+                <span class="score-label">TIGHTNESS</span>
+                <div class="score-track"><div id="bar-tight" class="score-bar" style="background: var(--warning);"></div></div>
+                <span id="val-tight" class="score-val" style="color:var(--warning)">0%</span>
+            </div>
+            <p id="end-reason" class="reason-text">Metrics Calculated.</p>
+            <div id="hint-msg" style="color: var(--missed); font-size:0.9em; min-height:20px; margin-bottom:10px;"></div>
+            
+            <div class="btn-group-row">
+                <button class="btn-main btn-retry" onclick="retryRound()" style="width: auto;">RETRY BREACH</button>
+                <button class="btn-main btn-review" onclick="startReview()" style="width: auto;">VIEW FIELD</button>
+                <button class="btn-main" onclick="nextRound()" style="width: auto;">NEXT BREACH</button>
+            </div>
+            <button class="btn-action-small btn-exit" onclick="quitGame()" style="margin-top:15px; background:transparent; border:none; color: #ef4444;">DEACTIVATE GRID</button>
+        </div>
+    </div>
+
+    <div id="game-ui" class="hidden game-ui-container">
+        <div class="top-bar">
+            <div class="top-content">
+                <div class="info-group">
+                    <div class="stat-box">
+                        <span class="stat-label">WARDEN</span>
+                        <span class="stat-value" id="display-name"></span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">LEVEL</span>
+                        <span class="stat-value" id="display-level"></span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">TARGET</span>
+                        <span class="stat-value" style="color: var(--ghost-color);" id="ghost-coords"></span>
+                    </div>
+                </div>
+                <div>
+                    <button class="btn-action-small" onclick="retryRound()">RETRY</button>
+                    <button class="btn-action-small" onclick="toggleHelp()">MANUAL</button>
+                    <button class="btn-action-small btn-exit" onclick="quitGame()">ABORT</button>
+                </div>
+            </div>
+            <div class="timer-wrap" id="timer-wrap"><div class="timer-fill" id="timer-fill"></div></div>
+        </div>
+
+        <div class="game-area">
+            <div class="canvas-wrap">
+                <canvas id="graph" width="560" height="560"></canvas>
+            </div>
+            <div class="controls">
+                <div class="controls-header">
+                    <h3 style="margin: 0; color: var(--accent); font-size: 1em;">BARRIER CONTROL</h3>
+                </div>
+                <div class="equation-scroll-area" id="eq-list"></div>
+                <div class="controls-footer">
+                    <button id="main-action-btn" class="btn-main btn-secure" onclick="checkTrap()">ENGAGE SEAL</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+/* --- CONFIG --- */
+const CANVAS_SIZE = 560;
+const GRID_SIZE = 500;
+const PADDING = 30; 
+const SCALE = 25; 
+const CENTER_X = PADDING + (GRID_SIZE / 2);
+const CENTER_Y = PADDING + (GRID_SIZE / 2);
+const UNIVERSE_BOUND = 2000;
+const EPSILON = 0.0001;
+
+const SPEED_SETTINGS = [
+    { label: "Anchored (Stationary)", ms: null },
+    { label: "Sluggish (2 min)", ms: 120000 },
+    { label: "Slow (1 min)", ms: 60000 },
+    { label: "Moderate (30s)", ms: 30000 },
+    { label: "Active (15s)", ms: 15000 },
+    { label: "Agile (10s)", ms: 10000 },
+    { label: "Phantom (5s)", ms: 5000 }
+];
+
+let state = {
+    name: "Warden-01",
+    level: 1,
+    speedMs: null,
+    ghost: {x: 0, y: 0},
+    lines: [],
+    gameOver: false,
+    reviewMode: false,
+    timerStart: 0,
+    timerId: null
+};
+
+/* --- UTILS --- */
+const toPx = (x) => CENTER_X + (x * SCALE);
+const toPy = (y) => CENTER_Y - (y * SCALE);
+function updateSliderLabel() {
+    const val = parseInt(document.getElementById('speed-slider').value);
+    document.getElementById('speed-display').innerText = SPEED_SETTINGS[val].label;
+}
+function toggleHelp() { document.getElementById('help-screen').classList.toggle('hidden'); }
+
+/* --- ENGINE --- */
+function startGame() {
+    const nameInput = document.getElementById('player-name');
+    state.name = nameInput ? nameInput.value : "Warden-01";
+    state.level = parseInt(document.getElementById('level-select').value);
+    const sliderVal = parseInt(document.getElementById('speed-slider').value);
+    state.speedMs = SPEED_SETTINGS[sliderVal].ms;
+    
+    document.getElementById('display-name').innerText = state.name;
+    document.getElementById('display-level').innerText = ["Cadet","Officer","Warden"][state.level-1];
+    
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('game-ui').classList.remove('hidden');
+    document.getElementById('game-ui').style.display = 'flex'; 
+
+    const timerWrap = document.getElementById('timer-wrap');
+    timerWrap.style.display = (state.speedMs !== null) ? 'block' : 'none';
+
+    initRound();
+}
+
+function quitGame() {
+    stopTimer();
+    state.gameOver = true;
+    document.getElementById('game-ui').classList.add('hidden');
+    document.getElementById('end-screen').classList.add('hidden');
+    document.getElementById('start-screen').classList.remove('hidden');
+}
+
+function initRound() {
+    stopTimer();
+    state.gameOver = false;
+    state.reviewMode = false;
+    document.getElementById('end-screen').classList.add('hidden');
+    
+    const btn = document.getElementById('main-action-btn');
+    btn.innerText = "ENGAGE SEAL";
+    btn.onclick = checkTrap;
+    btn.className = "btn-main btn-secure";
+
+    randomizeGhost();
+    generateEquations();
+    render();
+
+    if(state.speedMs !== null) startTimer();
+}
+
+function retryRound() {
+    stopTimer();
+    state.gameOver = false;
+    state.reviewMode = false;
+    document.getElementById('end-screen').classList.add('hidden');
+    
+    // Reset Main Button
+    const btn = document.getElementById('main-action-btn');
+    btn.innerText = "ENGAGE SEAL";
+    btn.onclick = checkTrap;
+    btn.className = "btn-main btn-secure";
+
+    // Reset Line State
+    state.lines.forEach(l => {
+        l.op = null;
+        l.status = 'neutral';
+        l.suggestedOp = null;
+    });
+
+    // Reset Score UI
+    document.getElementById('bar-eff').style.width = "0%";
+    document.getElementById('val-eff').innerText = "0%";
+    document.getElementById('bar-tight').style.width = "0%";
+    document.getElementById('val-tight').innerText = "0%";
+
+    render();
+    if(state.speedMs !== null) startTimer();
+}
+
+function randomizeGhost() {
+    state.ghost.x = Math.floor(Math.random() * 12 - 6);
+    state.ghost.y = Math.floor(Math.random() * 12 - 6);
+}
+
+function startTimer() {
+    state.timerStart = Date.now();
+    state.timerId = requestAnimationFrame(updateTimer);
+}
+function stopTimer() {
+    if(state.timerId) cancelAnimationFrame(state.timerId);
+    state.timerId = null;
+}
+function updateTimer() {
+    if(state.gameOver) return;
+    let now = Date.now();
+    let elapsed = now - state.timerStart;
+    let pct = 100 - (elapsed / state.speedMs * 100);
+    if(pct <= 0) {
+        moveGhost();
+        state.timerStart = Date.now();
+        pct = 100;
+    }
+    document.getElementById('timer-fill').style.width = pct + "%";
+    state.timerId = requestAnimationFrame(updateTimer);
+}
+function moveGhost() {
+    for(let i=0; i<50; i++) {
+        let nx = Math.floor(Math.random() * 14 - 7);
+        let ny = Math.floor(Math.random() * 14 - 7);
+        let valid = true;
+        for(let l of state.lines) {
+            let val = l.a * nx + l.b * ny;
+            if(val === l.c) { valid = false; break; }
+            if(l.op) {
+                if(l.op === '>' && val <= l.c) valid = false;
+                if(l.op === '<' && val >= l.c) valid = false;
+            }
+        }
+        if(valid) {
+            state.ghost.x = nx; state.ghost.y = ny; break;
+        }
+    }
+    render();
+}
+
+function generateEquations() {
+    state.lines = [];
+    
+    // Grid Boundaries
+    state.lines.push({a:0, b:1, c:10, t:'y = 10', op:null, status:'neutral', id: 'u1'});
+    state.lines.push({a:0, b:1, c:-10, t:'y = -10', op:null, status:'neutral', id: 'u2'});
+    state.lines.push({a:1, b:0, c:10, t:'x = 10', op:null, status:'neutral', id: 'u3'});
+    state.lines.push({a:1, b:0, c:-10, t:'x = -10', op:null, status:'neutral', id: 'u4'});
+    
+    let count = 0;
+    let attempts = 0;
+    while(count < 8 && attempts < 200) {
+        attempts++;
+        let a, b, c, text;
+        let type = state.level === 3 ? (Math.random()>0.5?1:2) : state.level;
+        
+        if(type === 1) {
+            let m = Math.floor(Math.random() * 5 - 2); 
+            if(m===0) m = (Math.random()>0.5 ? 1 : -1);
+            let inter = Math.floor(Math.random() * 14 - 7);
+            a = -m; b = 1; c = inter;
+            text = `y = ${m}x ${inter>=0?'+':'-'} ${Math.abs(inter)}`;
+        } else {
+            a = Math.floor(Math.random() * 5 - 2);
+            b = Math.floor(Math.random() * 5 - 2);
+            if(a===0 && b===0) a=1;
+            c = Math.floor(Math.random() * 15 - 7);
+            let p1 = (a===0?'':`${a}x`), p2 = (b===0?'':(b>0 && a!==0?`+ ${b}y`: b<0?`- ${Math.abs(b)}y`:`${b}y`));
+            text = `${p1} ${p2} = ${c}`; if(text.startsWith(' +')) text=text.substring(3);
+            if(p1===''&&p2==='') text = `x = ${c}`;
+        }
+
+        if(a*state.ghost.x + b*state.ghost.y === c) continue; 
+
+        let dup = state.lines.some(existing => {
+             if(Math.abs(existing.b) < 0.001 && Math.abs(b) < 0.001) return Math.abs(c/a - existing.c/existing.a) < 0.1;
+             if(Math.abs(existing.b) > 0.001 && Math.abs(b) > 0.001) {
+                let m1 = -a/b, c1=c/b, m2=-existing.a/existing.b, c2=existing.c/existing.b;
+                return Math.abs(m1-m2)<0.01 && Math.abs(c1-c2)<0.1;
+             }
+             return false;
+        });
+
+        if(!dup) {
+            state.lines.push({a, b, c, t:text, op:null, status:'neutral', id: 'l'+count});
+            count++;
+        }
+    }
+}
+
+/* --- MATH ENGINE --- */
+function intersect(l1, l2) {
+    let det = l1.a * l2.b - l2.a * l1.b;
+    if(Math.abs(det) < EPSILON) return null;
+    return {
+        x: (l1.c * l2.b - l2.c * l1.b) / det,
+        y: (l1.a * l2.c - l2.a * l1.c) / det,
+        lines: [l1, l2]
+    };
+}
+
+function computePolygon(activeLines) {
+    let calcLines = [...activeLines];
+    calcLines.push({a:1, b:0, c:UNIVERSE_BOUND, op:'<', isBound:true});
+    calcLines.push({a:1, b:0, c:-UNIVERSE_BOUND, op:'>', isBound:true});
+    calcLines.push({a:0, b:1, c:UNIVERSE_BOUND, op:'<', isBound:true});
+    calcLines.push({a:0, b:1, c:-UNIVERSE_BOUND, op:'>', isBound:true});
+
+    let vertices = [];
+    for(let i=0; i<calcLines.length; i++) {
+        for(let j=i+1; j<calcLines.length; j++) {
+            let pt = intersect(calcLines[i], calcLines[j]);
+            if(!pt) continue;
+            let valid = true;
+            for(let k=0; k<calcLines.length; k++) {
+                if(k===i || k===j) continue;
+                let l = calcLines[k];
+                let val = l.a * pt.x + l.b * pt.y;
+                if(l.op === '>' && val <= l.c - EPSILON) { valid=false; break; }
+                if(l.op === '<' && val >= l.c + EPSILON) { valid=false; break; }
+            }
+            if(valid) vertices.push(pt);
+        }
+    }
+
+    if(vertices.length < 3) return [];
+
+    let cx = vertices.reduce((s,v)=>s+v.x,0)/vertices.length;
+    let cy = vertices.reduce((s,v)=>s+v.y,0)/vertices.length;
+    vertices.sort((a,b) => Math.atan2(a.y-cy, a.x-cx) - Math.atan2(b.y-cy, b.x-cx));
+    
+    let unique = [];
+    if(vertices.length > 0) unique.push(vertices[0]);
+    for(let i=1; i<vertices.length; i++) {
+        let prev = unique[unique.length-1];
+        let curr = vertices[i];
+        if(Math.hypot(curr.x-prev.x, curr.y-prev.y) > 0.01) unique.push(curr);
+    }
+    if(unique.length > 2 && Math.hypot(unique[0].x-unique[unique.length-1].x, unique[0].y-unique[unique.length-1].y) < 0.01) {
+        unique.pop();
+    }
+    return unique;
+}
+
+function getArea(poly) {
+    if(!poly || poly.length < 3) return 0;
+    let area = 0;
+    for(let i=0; i<poly.length; i++) {
+        let j = (i+1)%poly.length;
+        area += poly[i].x * poly[j].y;
+        area -= poly[j].x * poly[i].y;
+    }
+    return Math.abs(area)/2;
+}
+
+/* --- GAME LOGIC --- */
+function setOp(idx, op) {
+    if(state.gameOver) return;
+    const l = state.lines[idx];
+    if(op) {
+        let val = l.a * state.ghost.x + l.b * state.ghost.y;
+        if( (op==='>' && val<=l.c) || (op==='<' && val>=l.c) ) {
+            l.op = op; state.reviewMode = true; render();
+            setTimeout(() => endRound(false, "BREACH DETECTED", "Barrier placed on top of spirit.", 0, 0, 0), 10);
+            return;
+        }
+    }
+    l.op = (l.op === op) ? null : op;
+    render();
+}
+
+function checkTrap() {
+    if(state.gameOver) return;
+    stopTimer();
+    state.reviewMode = true;
+
+    let activeLines = state.lines.filter(l => l.op !== null);
+    state.lines.forEach(l => { l.status = 'neutral'; l.suggestedOp = null; });
+
+    let poly = computePolygon(activeLines);
+    let bounded = true;
+    if(poly.length < 3) bounded = false;
+    else {
+        for(let v of poly) {
+            if(Math.abs(v.x) > UNIVERSE_BOUND-50 || Math.abs(v.y) > UNIVERSE_BOUND-50) bounded = false;
+        }
+    }
+
+    if(!bounded) {
+        endRound(false, "CONTAINMENT BROKEN", "Perimeter is open.", 0, 0, 0);
+        render();
+        return;
+    }
+
+    // 1. Efficiency Check (Redundant Lines)
+    let usefulLineIds = new Set();
+    for(let i=0; i<poly.length; i++) {
+        let p1 = poly[i];
+        let p2 = poly[(i+1)%poly.length];
+        let mx = (p1.x + p2.x)/2;
+        let my = (p1.y + p2.y)/2;
+        for(let l of activeLines) {
+            if(Math.abs(l.a*mx + l.b*my - l.c) < 0.01) {
+                usefulLineIds.add(l.id);
+            }
+        }
+    }
+
+    let redundantCount = 0;
+    for(let l of activeLines) {
+        if(!usefulLineIds.has(l.id)) {
+            l.status = 'redundant';
+            redundantCount++;
+        }
+    }
+
+    // 2. Tightness Check (Intersection Logic)
+    let dormantLines = state.lines.filter(l => l.op === null);
+    let missedCount = 0;
+
+    for(let l of dormantLines) {
+        // Evaluate every vertex of the current polygon against this unused line
+        let hasPositive = false;
+        let hasNegative = false;
+        let tol = 0.05; // Tolerance for floating point "on the line"
+
+        for(let v of poly) {
+            let val = l.a * v.x + l.b * v.y - l.c;
+            if(val > tol) hasPositive = true;
+            if(val < -tol) hasNegative = true;
+        }
+
+        // If vertices exist on BOTH sides strictly, the line passes through the interior
+        if(hasPositive && hasNegative) {
+            l.status = 'missed';
+            // Calc correct op based on ghost pos to show the suggested line
+            let gVal = l.a * state.ghost.x + l.b * state.ghost.y;
+            l.suggestedOp = (gVal > l.c) ? '>' : '<';
+            missedCount++;
+        }
+    }
+
+    let effScore = Math.max(0, 100 - (redundantCount * 25));
+    let tightScore = Math.max(0, 100 - (missedCount * 20));
+
+    let msg = "Containment Stable.";
+    if(effScore < 100) msg = "Redundant barriers detected.";
+    if(tightScore < 100) msg = "Trap Loose. Unused lines cut through the interior.";
+    if(tightScore === 100 && effScore === 100) msg = "Perfect Containment.";
+    
+    endRound(true, "TARGET SECURED", msg, effScore, tightScore, missedCount);
+    render();
+}
+
+function endRound(success, title, reason, eff, tight, missed) {
+    stopTimer();
+    const modal = document.getElementById('end-screen');
+    modal.classList.remove('hidden');
+    document.getElementById('end-title').innerText = title;
+    document.getElementById('end-title').style.color = success ? "var(--success)" : "var(--danger)";
+    document.getElementById('end-reason').innerText = reason;
+    document.getElementById('hint-msg').innerText = missed > 0 ? `Tip: ${missed} available lines (Blue) pass through your trap.` : "";
+
+    setTimeout(() => {
+        document.getElementById('bar-eff').style.width = eff + "%";
+        document.getElementById('val-eff').innerText = eff + "%";
+        document.getElementById('bar-tight').style.width = tight + "%";
+        document.getElementById('val-tight').innerText = tight + "%";
+    }, 100);
+    state.gameOver = true;
+}
+
+function startReview() {
+    document.getElementById('end-screen').classList.add('hidden');
+    state.reviewMode = true;
+    render();
+}
+function nextRound() { 
+    document.getElementById('bar-eff').style.width = "0%";
+    document.getElementById('bar-tight').style.width = "0%";
+    initRound(); 
+}
+
+/* --- RENDER --- */
+function render() {
+    const ctx = document.getElementById('graph').getContext('2d');
+    ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+    
+    // Grid
+    ctx.lineWidth = 1; ctx.font = "bold 12px Arial";
+    for(let i=-10; i<=10; i++) {
+        let p = toPx(i), py = toPy(i);
+        ctx.strokeStyle = "#2d3748";
+        ctx.beginPath(); ctx.moveTo(p, PADDING); ctx.lineTo(p, CANVAS_SIZE-PADDING); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(PADDING, py); ctx.lineTo(CANVAS_SIZE-PADDING, py); ctx.stroke();
+        
+        ctx.fillStyle = "#6b7280";
+        if(i%5===0) { 
+            ctx.textAlign="center"; ctx.textBaseline="top"; ctx.fillText(i, p, CANVAS_SIZE-PADDING+5);
+            ctx.textAlign="right"; ctx.textBaseline="middle"; ctx.fillText(i, PADDING-5, py);
+        }
+    }
+    ctx.strokeStyle="#4b5563"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(CENTER_X, PADDING); ctx.lineTo(CENTER_X, CANVAS_SIZE-PADDING); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(PADDING, CENTER_Y); ctx.lineTo(CANVAS_SIZE-PADDING, CENTER_Y); ctx.stroke();
+
+    // DOM List
+    const list = document.getElementById('eq-list');
+    list.innerHTML = '';
+    state.lines.forEach((l, i) => {
+        const row = document.createElement('div');
+        let cl = `barrier-row ${l.op?'active':''}`;
+        let suggL = '', suggR = '';
+        
+        if(state.reviewMode) {
+            if(l.status === 'redundant') cl += ' redundant';
+            if(l.status === 'missed') {
+                cl += ' missed';
+                if(l.suggestedOp === '>') suggL = 'suggested';
+                if(l.suggestedOp === '<') suggR = 'suggested';
+            }
+        }
+        row.className = cl;
+        row.innerHTML = `<span class="barrier-text">${l.t}</span><div>
+            <button class="btn-op ${l.op==='>'?'active':''} ${suggL}" onclick="setOp(${i}, '>')">></button>
+            <button class="btn-op ${l.op==='<'?'active':''} ${suggR}" onclick="setOp(${i}, '<')"><</button></div>`;
+        list.appendChild(row);
+    });
+    
+    document.getElementById('ghost-coords').innerText = `(${state.ghost.x}, ${state.ghost.y})`;
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(PADDING, PADDING, GRID_SIZE, GRID_SIZE); ctx.clip();
+
+    // 1. Shading (INVERTED)
+    state.lines.forEach(l => {
+        let drawOp = l.op;
+        let isMissed = (state.reviewMode && l.status === 'missed');
+        if(isMissed) drawOp = l.suggestedOp;
+        if(!drawOp) return;
+
+        if(state.reviewMode && l.status === 'redundant') ctx.fillStyle = "rgba(239, 68, 68, 0.1)"; 
+        else if(isMissed) ctx.fillStyle = "rgba(14, 165, 233, 0.1)";
+        else ctx.fillStyle = "rgba(124, 58, 237, 0.15)";
+
+        ctx.beginPath();
+        let big = 2000;
+        if(Math.abs(l.b) < 0.001) {
+            let x = toPx(l.c/l.a);
+            let testVal = l.a*(l.c/l.a + 1);
+            // INVERTED: We shade the region that is NOT satisfied.
+            let pass = (drawOp==='>') ? (testVal < l.c) : (testVal > l.c);
+            
+            if(pass) ctx.rect(x, 0, big, CANVAS_SIZE);
+            else ctx.rect(0, 0, x, CANVAS_SIZE);
+        } else {
+            let pts = [];
+            let x1=-50, x2=50;
+            let y1=(l.c - l.a*x1)/l.b;
+            let y2=(l.c - l.a*x2)/l.b;
+            pts.push({x:toPx(x1), y:toPy(y1)});
+            pts.push({x:toPx(x2), y:toPy(y2)});
+            let testY = y1 + 10; 
+            let val = l.a*x1 + l.b*testY;
+            // INVERTED Logic for sloped lines
+            let pass = (drawOp==='>') ? (val < l.c) : (val > l.c);
+            
+            if(pass) { pts.push({x:toPx(x2), y:0}); pts.push({x:toPx(x1), y:0}); }
+            else { pts.push({x:toPx(x2), y:CANVAS_SIZE}); pts.push({x:toPx(x1), y:CANVAS_SIZE}); }
+            
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for(let p of pts) ctx.lineTo(p.x, p.y);
+        }
+        ctx.fill();
+    });
+
+    // 2. Lines
+    state.lines.forEach(l => {
+        let drawOp = l.op;
+        let isMissed = (state.reviewMode && l.status === 'missed');
+        
+        ctx.setLineDash([]);
+        
+        if(drawOp) {
+            if(state.reviewMode && l.status === 'redundant') {
+                ctx.strokeStyle = "#ef4444"; ctx.lineWidth=3; ctx.setLineDash([5,5]); 
+            } else {
+                ctx.strokeStyle = "#7c3aed"; ctx.lineWidth=3; 
+            }
+        } else if (isMissed) {
+             ctx.strokeStyle = "#0ea5e9"; ctx.lineWidth=2; ctx.setLineDash([8,4]); 
+        } else {
+             ctx.strokeStyle = "#374151"; ctx.lineWidth=1; 
+        }
+
+        ctx.beginPath();
+        if(Math.abs(l.b) < 0.001) {
+            let x = toPx(l.c/l.a);
+            ctx.moveTo(x, 0); ctx.lineTo(x, CANVAS_SIZE);
+        } else {
+            let x1=-50, x2=50;
+            let y1=(l.c - l.a*x1)/l.b;
+            let y2=(l.c - l.a*x2)/l.b;
+            ctx.moveTo(toPx(x1), toPy(y1)); ctx.lineTo(toPx(x2), toPy(y2));
+        }
+        ctx.stroke();
+    });
+
+    // Ghost
+    ctx.shadowBlur=15; ctx.shadowColor="rgba(167, 139, 250, 0.6)";
+    ctx.fillStyle="#a78bfa"; ctx.beginPath(); ctx.arc(toPx(state.ghost.x), toPy(state.ghost.y), 7, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.fillStyle="#ffffff"; ctx.beginPath(); ctx.arc(toPx(state.ghost.x), toPy(state.ghost.y), 3, 0, Math.PI*2); ctx.fill();
+    
+    ctx.restore();
+}
+</script>
+</body>
+</html>
